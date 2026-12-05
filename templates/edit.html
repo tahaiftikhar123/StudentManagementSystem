@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+    <title>Edit Student</title>
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header>
+    <h1>Student Management System</h1>
+    <p>Update Student Information</p>
+</header>
+
+<main class="container">
+    <section class="card">
+        <h2>Edit Student Record</h2>
+
+        <form method="POST">
+            <div class="form-grid">
+
+                <div>
+                    <label>Full Name</label>
+                    <input type="text" name="name"
+                           value="{{ student.name }}" required>
+                </div>
+
+                <div>
+                    <label>Enrollment Number</label>
+                    <input type="text" name="enrollment"
+                           value="{{ student.enrollment }}" required>
+                </div>
+
+                <div>
+                    <label>Email Address</label>
+                    <input type="email" name="email"
+                           value="{{ student.email }}" required>
+                </div>
+
+                <div>
+                    <label>Department</label>
+                    <input type="text" name="department"
+                           value="{{ student.department }}" required>
+                </div>
+
+                <div>
+                    <label>Semester</label>
+                    <input type="number" name="semester"
+                           value="{{ student.semester }}"
+                           min="1" max="8" required>
+                </div>
+
+            </div>
+
+            <button class="btn primary" type="submit">
+                Save Changes
+            </button>
+
+            <a href="{{ url_for('index') }}"
+               class="btn secondary">Cancel</a>
+        </form>
+    </section>
+</main>
+
+</body>
+</html>
