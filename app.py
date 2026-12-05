@@ -1,14 +1,14 @@
 import os
+import re
 import sqlite3
-from flask import Flask, render_template, request, redirect, url_for
+from contextlib import closing
+
+from flask import Flask, abort, redirect, render_template, request, url_for
 
 
 def create_app(test_config=None):
     app = Flask(__name__)
-
-    app.config["DATABASE"] = os.environ.get(
-        "DATABASE_PATH", "students.db"
-    )
+    app.config["DATABASE"] = os.environ.get("DATABASE_PATH", "students.db")
 
     if test_config:
         app.config.update(test_config)
@@ -18,9 +18,27 @@ def create_app(test_config=None):
         conn.row_factory = sqlite3.Row
         return conn
 
-    def init_db():
-        conn = get_db()
-        conn.execute("""
+    def student_form_values():
+        name = request.form.get("name", "").strip()
+        enrollment = request.form.get("enrollment", "").strip()
+        email = request.form.get("email", "").strip()
+        department = request.form.get("department", "").strip()
+        semester = request.form.get("semester", type=int)
+
+        if not all((name, enrollment, email, department)):
+            abort(
+                400, description="Name, enrollment, email, and department are required."
+            )
+        if re.fullmatch(r"[^@\s]+@[^@\s]+", email) is None:
+            abort(400, description="Enter a valid email address.")
+        if semester is None or not 1 <= semester <= 8:
+            abort(400, description="Semester must be a whole number from 1 to 8.")
+
+        return name, enrollment, email, department, semester
+
+    with closing(get_db()) as conn, conn:
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS students (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
@@ -29,94 +47,90 @@ def create_app(test_config=None):
                 department TEXT NOT NULL,
                 semester INTEGER NOT NULL
             )
-        """)
-        conn.commit()
-        conn.close()
-
-    init_db()
+            """
+        )
 
     @app.route("/")
     def index():
-        conn = get_db()
-        students = conn.execute(
-            "SELECT * FROM students ORDER BY id DESC"
-        ).fetchall()
-        conn.close()
+        search = request.args.get("search", "").strip()
+        with closing(get_db()) as conn:
+            if search:
+                # Keep the filtered rows and total count on the same snapshot.
+                conn.execute("BEGIN")
+                keyword = (
+                    search.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+                )
+                pattern = f"%{keyword}%"
+                students = conn.execute(
+                    """
+                    SELECT * FROM students
+                    WHERE name LIKE ? ESCAPE '!'
+                       OR enrollment LIKE ? ESCAPE '!'
+                       OR department LIKE ? ESCAPE '!'
+                    ORDER BY id DESC
+                    """,
+                    (pattern, pattern, pattern),
+                ).fetchall()
+                total = conn.execute("SELECT COUNT(*) FROM students").fetchone()
+                total_students = total[0]
+            else:
+                students = conn.execute(
+                    "SELECT * FROM students ORDER BY id DESC"
+                ).fetchall()
+                total_students = len(students)
 
         return render_template(
-            "index.html", students=students
+            "index.html", students=students, search=search, total_students=total_students
         )
 
     @app.route("/add", methods=["POST"])
     def add_student():
-        conn = get_db()
-
-        conn.execute("""
-            INSERT INTO students
-            (name, enrollment, email, department, semester)
-            VALUES (?, ?, ?, ?, ?)
-        """, (
-            request.form["name"],
-            request.form["enrollment"],
-            request.form["email"],
-            request.form["department"],
-            request.form["semester"]
-        ))
-
-        conn.commit()
-        conn.close()
+        values = student_form_values()
+        with closing(get_db()) as conn, conn:
+            conn.execute(
+                """
+                INSERT INTO students (name, enrollment, email, department, semester)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                values,
+            )
 
         return redirect(url_for("index"))
 
     @app.route("/edit/<int:student_id>", methods=["GET", "POST"])
     def edit_student(student_id):
-        conn = get_db()
-
         if request.method == "POST":
-            conn.execute("""
-                UPDATE students
-                SET name=?, enrollment=?, email=?,
-                    department=?, semester=?
-                WHERE id=?
-            """, (
-                request.form["name"],
-                request.form["enrollment"],
-                request.form["email"],
-                request.form["department"],
-                request.form["semester"],
-                student_id
-            ))
-
-            conn.commit()
-            conn.close()
+            values = student_form_values()
+            with closing(get_db()) as conn, conn:
+                result = conn.execute(
+                    """
+                    UPDATE students
+                    SET name=?, enrollment=?, email=?, department=?, semester=?
+                    WHERE id=?
+                    """,
+                    (*values, student_id),
+                )
+                if result.rowcount == 0:
+                    abort(404, description="Student not found")
 
             return redirect(url_for("index"))
 
-        student = conn.execute(
-            "SELECT * FROM students WHERE id=?",
-            (student_id,)
-        ).fetchone()
-
-        conn.close()
+        with closing(get_db()) as conn:
+            student = conn.execute(
+                "SELECT * FROM students WHERE id=?", (student_id,)
+            ).fetchone()
 
         if student is None:
-            return "Student not found", 404
+            abort(404, description="Student not found")
 
-        return render_template(
-            "edit.html", student=student
-        )
+        return render_template("edit.html", student=student)
 
     @app.route("/delete/<int:student_id>", methods=["POST"])
     def delete_student(student_id):
-        conn = get_db()
-
-        conn.execute(
-            "DELETE FROM students WHERE id=?",
-            (student_id,)
-        )
-
-        conn.commit()
-        conn.close()
+        with closing(get_db()) as conn, conn:
+            result = conn.execute("DELETE FROM students WHERE id=?", (student_id,))
+            if result.rowcount == 0:
+                abort(404, description="Student not found")
 
         return redirect(url_for("index"))
 
