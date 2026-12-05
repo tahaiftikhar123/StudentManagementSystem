@@ -182,3 +182,20 @@ footer {
         font-size: 22px;
     }
 }
+
+.search-form {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.search-form input {
+    flex: 1;
+    min-width: 180px;
+}
+
+.search-form .btn {
+    white-space: nowrap;
+}
