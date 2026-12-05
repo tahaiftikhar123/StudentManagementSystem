@@ -1,0 +1,46 @@
+name: Student Management System CI
+
+on:
+  push:
+    branches:
+      - main
+      - development
+      - 'feature/**'
+
+  pull_request:
+    branches:
+      - main
+      - development
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Automated Testing
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Build application
+        run: |
+          python -m compileall -q app.py tests/
+          echo "Application build completed successfully"
+
+      - name: Execute automated tests
+        run: |
+          python -m pytest -v
