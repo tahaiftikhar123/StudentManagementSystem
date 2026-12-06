@@ -1,0 +1,23 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: student-management-system:1.0
+
+    container_name: student-management-web
+
+    ports:
+      - "127.0.0.1:5000:5000"
+
+    environment:
+      DATABASE_PATH: /app/data/students.db
+
+    volumes:
+      - student-data:/app/data
+
+    restart: unless-stopped
+
+volumes:
+  student-data:

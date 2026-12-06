@@ -1,0 +1,16 @@
+.venv/
+.git/
+.github/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.pytest_tmp/
+*.db
+*.sqlite3
+.env
+tests/
+.terraform/
+*.tfstate
+*.tfstate.*
+temp_black_format.py
