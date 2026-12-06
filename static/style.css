@@ -199,3 +199,27 @@ footer {
 .search-form .btn {
     white-space: nowrap;
 }
+.release-badge {
+    display: inline-block;
+    background-color: #dcfce7;
+    color: #166534;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-top: 10px;
+}
+
+.deployment-footer {
+    text-align: center;
+    padding: 22px;
+    margin-top: 30px;
+    background-color: #f1f5f9;
+    color: #475569;
+    border-top: 1px solid #e2e8f0;
+    font-size: 13px;
+}
+
+.deployment-footer p {
+    margin: 5px 0;
+}
