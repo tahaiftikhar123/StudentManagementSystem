@@ -12,3 +12,5 @@ __pycache__/
 crash.log
 dist/
 build/
+.pytest_cache/
+.pytest_tmp/
