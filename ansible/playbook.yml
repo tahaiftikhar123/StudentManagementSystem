@@ -1,0 +1,85 @@
+---
+- name: Configure Student Management System
+  hosts: student_servers
+  become: false
+  gather_facts: true
+
+  vars:
+    app_name: Student Management System
+    app_environment: development
+    app_version: "1.0"
+    app_directory: "{{ ansible_env.HOME }}/student-management-ansible"
+    source_directory: "{{ playbook_dir }}/.."
+
+  tasks:
+    - name: Create application directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ app_directory }}"
+        - "{{ app_directory }}/data"
+        - "{{ app_directory }}/logs"
+
+    - name: Copy application source files
+      ansible.builtin.copy:
+        src: "{{ source_directory }}/{{ item }}"
+        dest: "{{ app_directory }}/{{ item }}"
+        mode: "0644"
+      loop:
+        - app.py
+        - requirements.txt
+
+    - name: Copy frontend templates
+      ansible.builtin.copy:
+        src: "{{ source_directory }}/templates/"
+        dest: "{{ app_directory }}/templates/"
+        mode: "0644"
+        directory_mode: "0755"
+
+    - name: Copy static application files
+      ansible.builtin.copy:
+        src: "{{ source_directory }}/static/"
+        dest: "{{ app_directory }}/static/"
+        mode: "0644"
+        directory_mode: "0755"
+
+    - name: Create Python virtual environment
+      ansible.builtin.command:
+        cmd: python3 -m venv "{{ app_directory }}/venv"
+        creates: "{{ app_directory }}/venv/bin/python"
+
+    - name: Install application dependencies
+      ansible.builtin.pip:
+        requirements: "{{ app_directory }}/requirements.txt"
+        virtualenv: "{{ app_directory }}/venv"
+        state: present
+
+    - name: Configure application environment
+      ansible.builtin.template:
+        src: app.env.j2
+        dest: "{{ app_directory }}/.env"
+        mode: "0600"
+
+    - name: Initialize application database
+      ansible.builtin.command:
+        cmd: "{{ app_directory }}/venv/bin/python -c 'from app import create_app; create_app()'"
+        chdir: "{{ app_directory }}"
+        creates: "{{ app_directory }}/data/students.db"
+      environment:
+        DATABASE_PATH: "{{ app_directory }}/data/students.db"
+
+    - name: Verify Flask installation
+      ansible.builtin.command:
+        cmd: "{{ app_directory }}/venv/bin/python -m flask --version"
+      register: flask_version
+      changed_when: false
+
+    - name: Display Flask version
+      ansible.builtin.debug:
+        var: flask_version.stdout_lines
+
+    - name: Display configuration status
+      ansible.builtin.debug:
+        msg: "Student Management System environment configured at {{ app_directory }}"
